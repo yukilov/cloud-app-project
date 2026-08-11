@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  sut:
+    image: dwdraju/alpine-curl-jq
+    container_name: test-runner
+    depends_on:
+      - web-server
+    command: >
+      sh -c "
+        echo 'Waiting for server to spin up...';
+        sleep 5;
+        echo 'Testing Endpoint: /health';
+        curl -s http://web-server:8080/health | grep -q 'healthy' && echo 'TEST PASSED: Health check OK' || exit 1;
+        echo 'Testing Endpoint: / (Visit Counter)';
+        curl -s http://web-server:8080/ | grep -q 'visits' && echo 'TEST PASSED: App yields visitor counts' || exit 1;
+        echo 'ALL SYSTEM TESTS SUCCESSFUL!';
+      "
+
+  web-server:
+    build: .
+    environment:
+      - NODE_ENV=test
+    depends_on:
+      redis-db:
+        condition: service_healthy
+
+  redis-db:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
